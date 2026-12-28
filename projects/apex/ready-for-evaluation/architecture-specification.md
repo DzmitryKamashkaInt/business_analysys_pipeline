@@ -11,7 +11,7 @@ Internal code CU-0976. Jira project CAH. Source snapshot: 2026-11-30.
 
 ## Overview
 
-The solution is two applications. **APEX** is a Windows desktop client with a local embedded store, an in-house calculation library (Proposal.dll) in a separate x86 process, and calls to HECHT services for recalculation, FLUO and order submission. **WebShop** is HECHT's web ordering application, which shares catalog, banner and accounts with APEX; its internal architecture is unknown. Open work fits into the existing structure: a second order target (Look4 through a WebShop proxy), a defined update strategy and one more measurement source (Pentacam).
+The solution is two applications. **APEX** is a Windows desktop client with a local embedded store, an in-house calculation library (Proposal.dll) in a separate x86 process, and calls to HECHT services for recalculation and order submission. The FLUO image is rendered inside APEX. **WebShop** is HECHT's web ordering application, which shares catalog, banner and accounts with APEX; its internal architecture is unknown. Open work fits into the existing structure: a second order target (Look4 through a WebShop proxy), a defined update strategy and one more measurement source (Pentacam).
 
 ## Context Diagram
 
@@ -25,7 +25,6 @@ graph TD
     Meas["Oculus / Bon"]
     Penta["Pentacam - planned"]
     Calc["HECHT calculation server"]
-    Fluo["FLUO service"]
     Order["HECHT order microservice"]
     Look4["Look4 - planned"]
     Tech["Techlens catalog"]
@@ -38,7 +37,6 @@ graph TD
     Meas --> APEX
     Penta -.-> APEX
     APEX --> Calc
-    APEX --> Fluo
     APEX --> Order
     APEX -.-> Shop
     Shop -.-> Look4
@@ -64,7 +62,7 @@ Solid lines are current. Dotted lines are planned. Undirected lines are sharing 
 | Proposal host | Load Proposal.dll, pass current, previous and next values, return proposals, functions and errors | Separate x86 process, Koffi FFI (CAH-37) | Reuses HECHT calculation logic and isolates the x86 library; costs inter-process calls |
 | Measurement import | Read cornea and eye-image data, launch arguments, extrapolation (15 points), write PatientExport.xml | Files, command line, TypeScript (CAH-196, CAH-261, CAH-276, CAH-291) | File-based exchange with no hardware control |
 | BCS reader addon | Read `.bcs` content, including magnification | Command-line tool and addon (CAH-144, CAH-203) | Existing; keep |
-| Visualization and fitting | Schematic and FLUO views, Fit lens window, position, scaling, presets | Includes a TearFilm addon (CAH-267). Rendering technology unknown — to be confirmed | Existing; keep |
+| Visualization and fitting | Schematic and FLUO views (FLUO image rendered inside APEX from the point clouds), Fit lens window, position, scaling, presets | Includes a TearFilm addon (CAH-267). Rendering technology unknown — to be confirmed | Existing; keep |
 | Order sender | Convert the order to XML and submit it | XML (CAH-58, CAH-59). Transport and authentication unknown — to be confirmed | Direct submission avoids a dependency on WebShop until cutover |
 | Logger | Log file with run-time log level | CAH-204, CAH-171 | Local file only; support depends on the user sending it |
 | Installer and updater | Single-file Windows installer, Terms and Conditions, cache cleanup, update logic | NSIS (CAH-191). Update behaviour unknown (CAH-280) | Existing; keep |
@@ -101,7 +99,6 @@ graph TD
         Proxy["Look4 proxy - planned"]
     end
     Calc["HECHT calculation server"]
-    Fluo["FLUO service"]
     Order["Order microservice"]
     Look4["Look4"]
 
@@ -114,7 +111,6 @@ graph TD
     Import --> BCS
     App --> Vis
     Vis --> Calc
-    Vis --> Fluo
     App --> Sender
     App --> Log
     Sender --> Order
@@ -132,13 +128,11 @@ Primary use case: fit and order a lens in APEX.
 1. A measurement system produces data files; APEX is launched with the data path or reads the default path.
 2. The user signs in; APEX checks the account and opens the Home page. Catalog data is read from the local store.
 3. Each form change sends input values to Proposal.dll, which returns "Desired" values, options and functions.
-4. Lens and eye point clouds are obtained from the HECHT calculation server and shown as a FLUO image; the schematic view is updated from form values.
+4. Lens and eye point clouds are obtained from the HECHT calculation server, and APEX renders the FLUO image from them; the schematic view is updated from form values.
 5. Validation runs on the completed form. Errors disable Order.
-6. The order is converted to XML, sent to the HECHT order microservice and listed in the orders table.
+6. Placing the order stores it unsent in the orders table. When the user sends it from there, the order XML goes to the HECHT order microservice and the order is marked sent.
 
 **Data held on the workstation:** account records, catalog, orders, measurement files, PatientExport.xml and logs. Which of these contain patient or personal data is to be confirmed (NFR-6).
-
-**FLUO path, unresolved.** The Vision & Scope lists a FLUO service that turns a point cloud into an image. Jira shows point clouds coming from a HECHT server endpoint (CAH-43) and colour and scale work done in APEX (CAH-181, CAH-197, CAH-267), which suggests rendering may be local. The diagrams keep the two services as the Vision & Scope states them; confirm against the code.
 
 ## Key Flow Sequence Diagrams
 
@@ -238,14 +232,12 @@ sequenceDiagram
     participant A as APEX
     participant P as Proposal host
     participant C as HECHT calculation server
-    participant F as FLUO service
     U->>A: Change value or move lens
     A->>P: Recalculate
     P-->>A: Lens data
     A->>C: Request point clouds
     C-->>A: Lens and eye point clouds
-    A->>F: Point cloud
-    F-->>A: FLUO image
+    A->>A: Render FLUO image
     A-->>U: Schematic and FLUO views
 ```
 
@@ -275,16 +267,10 @@ sequenceDiagram
     actor U as APEX user
     participant A as APEX
     participant S as Local store
-    participant O as Order microservice
     U->>A: Place order
-    A->>A: Convert order to XML
-    A->>O: Send order XML
-    O-->>A: Response
-    A->>S: Record order
-    A-->>U: Orders table
+    A->>S: Store order as unsent
+    A-->>U: Order in orders table
 ```
-
-Response contract, failure handling, resend and the point at which the order is recorded are unknown (CAH-309).
 
 ### UC-9: Manage orders
 
@@ -298,7 +284,9 @@ sequenceDiagram
     A->>S: Read orders
     S-->>A: Orders
     U->>A: Send orders
-    A->>O: Order XML
+    A->>A: Convert order to XML
+    A->>O: Send order XML
+    O-->>A: Response
     A->>S: Mark as sent
     A-->>U: ALL tab
     opt Delete
@@ -306,6 +294,8 @@ sequenceDiagram
         A->>S: Remove order
     end
 ```
+
+The point at which the XML is created is not established. Response contract, failure handling and resend are unknown (CAH-309).
 
 ### UC-10: Adjust settings
 
@@ -369,7 +359,7 @@ Only the display of parameter fields is confirmed (CAH-209). The receiving syste
 |---|---|
 | Order sender | Add the Look4 path in the parallel beta branch. Regular builds keep the direct path until cutover |
 | WebShop | Add an endpoint that accepts APEX order XML and forwards it to Look4 |
-| Security | Define authentication and transport protection for APEX to WebShop (CAH-311). No secrets in documentation; storage of any credential on the workstation to be decided |
+| Security | Define authentication and transport protection for APEX to WebShop (CAH-311). Storage of any credential on the workstation to be decided |
 | Reliability | Keep the order as unsent until submission is confirmed, so it can be resent (CAH-311, CAH-309). Retry rules to be confirmed |
 | Cutover | **Proposed:** merge the branch, switch the target and retire the direct path once HECHT approves; keep the order XML unchanged if Look4 accepts it |
 
@@ -383,13 +373,13 @@ sequenceDiagram
     alt Accepted
         L-->>W: Confirmation
         W-->>A: Sent
-    else Failed or unreachable
+    else Failed
         W-->>A: Error
         A->>A: Keep order for resend
     end
 ```
 
-The response behaviour shown is proposed. The Look4 contract and the handling of duplicate submissions are to be confirmed. A resend must not create a second order.
+The response behaviour shown is proposed. The Look4 contract and the handling of duplicate submissions are to be confirmed. **Proposed:** a resend must not create a second order.
 
 ### 2. Updates and version control (CAH-286)
 
@@ -419,8 +409,8 @@ Trigger, user consent, offline behaviour and rollback are to be confirmed.
 
 ### 3. Pentacam as an additional measurement source (CAH-92, CAH-277)
 
-- Add Pentacam reading inside Measurement import and map it to the same internal cornea structure used for Oculus and Bon. Extrapolation, Proposal.dll calls and visualization stay unchanged if the mapping is complete.
-- Select the measurement system with the planned command-line System parameter (CAH-277).
+- **Proposed:** add Pentacam reading inside Measurement import and map it to the same internal cornea structure used for Oculus and Bon. Extrapolation, Proposal.dll calls and visualization stay unchanged if the mapping is complete.
+- **Proposed:** select the measurement system with the planned command-line System parameter (CAH-277).
 - To be confirmed: file format, point density, coordinate system, eye-image and magnification data.
 
 ```mermaid
@@ -442,7 +432,7 @@ sequenceDiagram
 | Installer signature and publisher (CAH-285, CAH-304) | Release pipeline only; CAH-285 blocks release |
 | Second launch and blank screen (CAH-312, CAH-317) | Detect the running instance, close it and reopen with new data, warning on data-entry pages. The first instance locks the local store |
 | Visualization and back-end logging (CAH-189) | Built as an addon to the logger |
-| Personal-data deletion (CAH-95, FR-48) | Settings button and local cleanup. Coverage of WebShop and HECHT systems is to be confirmed. CAH-95 delivers database cleanup with the next release |
+| Personal-data deletion (CAH-95, FR-48) | Settings button and local cleanup. APEX only. Coverage of HECHT systems is to be confirmed; WebShop deletion is an open point and is not designed here. CAH-95 delivers database cleanup with the next release |
 | Saved Drafts (no ticket) | **Proposed:** store drafts in the existing local store |
 | Compare Screen (no ticket) | **Proposed:** reuse the calculation and visualization components per lens family; no new service |
 | Five languages (CAH-315) | Translation resources only |
@@ -458,7 +448,6 @@ sequenceDiagram
 | BCS reader | Command-line tool and addon | `.bcs` content, magnification | Current |
 | Proposal.dll | Native library call through Koffi in an x86 process | Lens and input values, results, functions, errors | Current. New functions need an updated DLL (CAH-289) |
 | HECHT calculation server | HTTP GET endpoint (CAH-43); authentication unknown | Lens and eye point clouds | Current |
-| FLUO service | Unknown — to be confirmed | Point cloud, FLUO image | Current per Vision & Scope; see Data Flow |
 | HECHT order microservice | Unknown — to be confirmed | Order XML | Current baseline |
 | Techlens catalog | Catalog parsed into local store; delivery method unknown | Articles, features, related data | Current |
 | WebShop | Unknown — to be confirmed | Catalog, banner, accounts, version files | Current |
@@ -473,14 +462,13 @@ No numeric targets exist. All targets are **to be confirmed**, and no capacity o
 
 | NFR | How the architecture addresses it | Gap |
 |---|---|---|
-| NFR-1 Fitting responsiveness | Local Proposal.dll and local catalog; optimized call sequence (CAH-105) | Remote calculation and FLUO calls add network latency; target to be confirmed |
+| NFR-1 Fitting responsiveness | Local Proposal.dll and local catalog; optimized call sequence (CAH-105) | Remote calculation calls add network latency; target to be confirmed |
 | NFR-2 First-launch time | One-time population of the local store | Grows with catalog size; target to be confirmed |
-| NFR-3 Dependencies | Sign-in and catalog are local | Behaviour when the calculation, FLUO or order service is unreachable is unknown. **Proposed minimum:** clear message, form state kept, order kept for resend |
+| NFR-3 Dependencies | Catalog is local; local sign-in is inferred | Behaviour when the calculation or order service is unreachable is to be confirmed |
 | NFR-4 Footprint | Embedded store without installation | Installer is Windows only |
 | NFR-5 Integrity | Each binary signed, installer signed, signatures and timestamps verified (CAH-303) | Publisher issue open (CAH-285) |
-| NFR-6 No sensitive patient data | No server-side patient store is introduced | APEX processes measurement files, writes PatientExport.xml and logs; contents and retention to be confirmed |
-| NFR-7 Deletion on request | CAH-95 change | Not built; data inventory needed first |
-| NFR-8 No credentials in documentation | None recorded here | — |
+| NFR-6 No sensitive patient data (APEX only) | No server-side patient store is introduced | APEX processes measurement files, writes PatientExport.xml and logs; contents and retention to be confirmed |
+| NFR-7 Deletion on request (APEX) | CAH-95 change | Not built; data inventory needed first |
 | NFR-9 Operational tool | No medical records or patient identity features | — |
 
 **Scale assumption:** order and user volumes are not stated. The current design is assumed sufficient, and no sizing changes are proposed.
@@ -498,7 +486,6 @@ graph TD
     end
     subgraph Hecht["HECHT environment - hosting unknown"]
         Calc["Calculation server"]
-        Fluo["FLUO service"]
         Order["Order microservice"]
         Shop["WebShop"]
         Look4["Look4"]
@@ -514,7 +501,6 @@ graph TD
     APEX --> X86
     APEX --> DB
     APEX --> Calc
-    APEX --> Fluo
     APEX --> Order
     APEX -.-> Shop
     Shop -.-> Look4
@@ -530,9 +516,9 @@ Environments, server hosting, network boundaries and CI tooling are unknown — 
 
 Existing decisions are reconstructed from Jira; no decision records exist.
 
-- **Desktop client with local store (existing):** keeps catalog and sign-in local and integrates with measurement software. Gives up central data control: catalog, account and software updates must reach every installation, and deletion requests are harder to honour.
+- **Desktop client with local store (existing):** keeps the catalog local (and sign-in, inferred) and integrates with measurement software. Gives up central data control: catalog, account and software updates must reach every installation, and deletion requests are harder to honour.
 - **Proposal.dll in a separate x86 process (existing):** reuses HECHT calculation logic without rewriting it. Ties APEX to Windows and to HECHT's DLL release cycle.
-- **Server-side recalculation and FLUO (existing):** keeps that logic with HECHT. Fitting depends on network and service availability.
+- **Server-side recalculation, FLUO rendering in APEX (existing):** calculation logic stays with HECHT. Fitting depends on network and service availability.
 - **Direct order submission now (existing):** fewer hops. APEX depends on the microservice interface.
 - **Look4 through a WebShop proxy (planned, not final):** one server-side connection to Look4 and a trusted channel. Adds WebShop as a failure point for APEX orders.
 - **Parallel beta branch for Look4 (CAH-316):** protects regular builds. Requires merging fixes into two branches; keep the branch short-lived.
@@ -545,12 +531,11 @@ The changes add one WebShop endpoint, one measurement reader and an update rule 
 
 ## Unknowns and Conflicts to Confirm
 
-1. FLUO image generation: remote FLUO service or rendering inside APEX.
-2. How accounts, catalog and banner are shared between WebShop, HECHT tools and APEX. The stale Confluence database page says the local database synchronizes with WebShop; this is not confirmed.
-3. Whether each installation holds the full customer account list. The stale Confluence data model records 8,323 accounts. If so, this affects security and deletion (FR-48).
-4. Order microservice and Look4 contracts, authentication, confirmation, failure and resend. CAH-316 is not final.
-5. Whether a draft order status already exists (CAH-309), since saved Drafts is listed as planned.
-6. Existing update behaviour (CAH-280) and the contents of the cleared cache folders.
-7. Patient data held in measurement files, PatientExport.xml, the local store and logs, against NFR-6.
-8. Technology of the local store, the rendering layer and the whole of WebShop.
-9. Offline behaviour and all numeric targets.
+1. How accounts, catalog and banner are shared between WebShop, HECHT tools and APEX. The stale Confluence database page says the local database synchronizes with WebShop; this is not confirmed.
+2. Whether each installation holds the full customer account list. The stale Confluence data model records 8,323 accounts. If so, this affects security and deletion (FR-48).
+3. Order microservice and Look4 contracts, authentication, confirmation, failure and resend. CAH-316 is not final.
+4. Whether a draft order status already exists (CAH-309), since saved Drafts is listed as planned. An unsent stored order does exist; whether it is the "draft status" order is unconfirmed.
+5. Existing update behaviour (CAH-280) and the contents of the cleared cache folders.
+6. Patient data held in measurement files, PatientExport.xml, the local store and logs, against NFR-6.
+7. Technology of the local store, the rendering layer and the whole of WebShop.
+8. Offline behaviour and all numeric targets.

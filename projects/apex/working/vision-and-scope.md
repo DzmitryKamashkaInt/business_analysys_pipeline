@@ -4,8 +4,8 @@ Internal code CU-0976. Jira project CAH. Source snapshot: 2026-11-30.
 
 **How to read this document**
 
-- Requirements describe what is built (Jira status Done). The one exception is personal-data deletion (FR-48), which is required and **not yet built**.
-- Everything else that is open in Jira appears only in the [Roadmap](#roadmap).
+- Requirements describe what is built (Jira status Done). There are two exceptions: personal-data deletion (FR-48), which is required and **not yet built**, and FR-49, which is current behaviour taken from the open ticket CAH-250.
+- Everything else that is open in Jira appears only in the [Roadmap](#roadmap), except CAH-96, noted under Out of Scope.
 - "CAH-n" is the Jira key that supports a statement. Statements without a key come from the project context pack or the confirmed Q&A.
 - "Unconfirmed" marks a point that no source establishes.
 - Jira overrides Confluence, specs and Figma where they disagree.
@@ -28,18 +28,18 @@ HECHT Contactlinsen's customers need to fit contact lenses against real corneal 
 - Measurement data from Oculus and Bon.
 - Settings, English and German user interface, dark mode, logging.
 - Windows installer and code signing.
+- A GDPR-style personal-data deletion requirement and data-handling rules.
 
 **WebShop (web application)**
 - Web ordering for HECHT customers, as far as the sources show it. **The sources are thin:** they contain no WebShop specification. Evidence is a few completed tickets and the CAH-205 customer-feedback backlog.
 - Catalog, banner and accounts shared with APEX.
 
 **Both products**
-- A GDPR-style personal-data deletion requirement and data-handling rules.
-- A phased roadmap of all open Jira items.
+- A phased roadmap of all open Jira items, except CAH-96, noted under Out of Scope.
 
 ### Out of Scope
 
-- Licensing and permissions: dormant logic exists in APEX, and it is not specified here.
+- Licensing and permissions, including CAH-96 (user roles and permissions, backlog): dormant logic exists in APEX, and it is not specified here.
 - For APEX: measurement hardware control, manufacturing or lab workflows, ERP or inventory, payments, patient identity or medical records, cloud order lifecycle, medical-device functionality (APEX is positioned as an operational tool).
 - Demo mode, which was removed (CAH-88).
 - The fitter field and desired geometry, which were removed (CAH-150, CAH-174).
@@ -54,7 +54,7 @@ HECHT Contactlinsen's customers need to fit contact lenses against real corneal 
 - BR-4: APEX SHALL prevent an order that has validation errors from being placed (CAH-186).
 - BR-5: APEX orders SHALL reach HECHT electronically as order XML (CAH-58, CAH-59).
 - BR-6: WebShop SHALL provide web ordering for HECHT customers, using the catalog, banner and accounts it shares with APEX.
-- BR-7: The products SHALL allow a user to request deletion of their personal data (CAH-95; **not yet built**).
+- BR-7: APEX SHALL allow a user to request deletion of their personal data (CAH-95; **not yet built**).
 
 ## Functional Requirements
 
@@ -99,7 +99,7 @@ Requirements apply to APEX unless marked **[WebShop]** or **[Both]**.
 
 ### Visualization and fitting
 - FR-28: The system SHALL show a schematic visualization of the lens for the selected lens family and SHALL update it when form values change (CAH-29, CAH-63).
-- FR-29: The system SHALL show a FLUO visualization built from lens and eye point clouds returned by a HECHT calculation server, and SHALL update it when form values change (CAH-36, CAH-43, CAH-44, CAH-64).
+- FR-29: APEX SHALL render the FLUO visualization inside the application from lens and eye point clouds returned by the HECHT calculation server, and SHALL update it when form values change (CAH-36, CAH-43, CAH-44, CAH-64).
 - FR-30: The system SHALL keep FLUO disabled until all required fields are filled (CAH-90).
 - FR-31: The user SHALL be able to switch between FLUO and VISUAL views (CAH-45) and use a combined view that reflects position and rotation changes (CAH-69).
 - FR-32: The system SHALL provide a Fit lens window with fitting preview tabs and a screenshot of the actual lens (CAH-46, CAH-47, CAH-72).
@@ -113,7 +113,7 @@ Requirements apply to APEX unless marked **[WebShop]** or **[Both]**.
 - FR-38: With at least one error the system SHALL disable Order, highlight the error fields and keep the panel open. With warnings only, Order SHALL stay enabled (CAH-186).
 
 ### Orders
-- FR-39: The system SHALL convert an order to XML (CAH-58) and send it directly to the HECHT order microservice (CAH-59, CAH-316). This is the current baseline; Look4 is on the roadmap.
+- FR-39: Placing an order SHALL store it unsent in the orders table. When the user sends it from the orders table, the system SHALL send the order XML (CAH-58) directly to the HECHT order microservice (CAH-59, CAH-287, CAH-316). This is the current baseline; Look4 is on the roadmap.
 - FR-40: The system SHALL provide an orders table with a Return column and Delete as its only action icon (CAH-65, CAH-166, CAH-167).
 - FR-41: After sending orders, the system SHALL switch to the "ALL" tab, and sent orders SHALL NOT reappear as unsent (CAH-287; the ticket notes that its status may need manual verification).
 
@@ -128,10 +128,10 @@ Requirements apply to APEX unless marked **[WebShop]** or **[Both]**.
 - FR-47: Each Windows binary SHALL be signed separately, the installer built and signed afterwards, and signatures and timestamps verified (CAH-303). The installer signature and publisher issue is still an open release blocker (CAH-285).
 
 ### Personal data
-- FR-48: **[Both] NOT YET BUILT (CAH-95, Backlog).** The system SHALL let a user request deletion of their personal data and SHALL remove that data. CAH-95 specifies only a Delete button in APEX Settings, with database cleanup delivered in the next version release. Still to be confirmed: which data is deleted (local store, HECHT systems, WebShop), how a WebShop user makes the request, what happens to order history, and the response period.
+- FR-48: **NOT YET BUILT (CAH-95, Backlog).** The system SHALL let a user request deletion of their personal data and SHALL remove that data. CAH-95 specifies only a Delete button in APEX Settings, with database cleanup delivered in the next version release. Still to be confirmed: which data is deleted (local store, HECHT systems), what happens to order history, and the response period.
 
 ### WebShop, as built
-- FR-49: **[WebShop]** The system SHALL authenticate a customer with customer number and a second secret credential (CAH-250).
+- FR-49: **[WebShop]** The system SHALL authenticate a customer with customer number and a second secret credential (current behaviour, taken from open ticket CAH-250, Backlog).
 - FR-50: **[WebShop]** On reorder, the system SHALL show the lens parameter fields (CAH-209).
 - FR-51: **[WebShop]** The system SHALL let customers filter care products (CAH-211).
 - FR-52: **[WebShop]** The system SHALL support ordering Ease soft lenses (CAH-134; the change itself is not described).
@@ -145,12 +145,11 @@ No source contains numeric targets. Response time, availability, capacity and re
 
 - NFR-1 (Performance): Fitting recalculation and FLUO refresh SHALL be responsive enough for interactive use; Proposal.dll call sequences are optimized for this (CAH-105). Target: to be confirmed.
 - NFR-2 (Performance): First-launch data population time SHALL be kept low; it grows with catalog record count (CAH-17). Target: to be confirmed.
-- NFR-3 (Dependencies): Fitting depends on Proposal.dll, the HECHT recalculation service and the FLUO service, so their availability matters. APEX behaviour when offline or when a service is unavailable: to be confirmed.
+- NFR-3 (Dependencies): Fitting depends on Proposal.dll and the HECHT recalculation service, so their availability matters. APEX behaviour when offline or when a service is unavailable: to be confirmed.
 - NFR-4 (Footprint): The local data store SHALL need no installation, be cross-platform and be light on memory (CAH-14). The delivered installer is for Windows.
 - NFR-5 (Integrity): Windows binaries and the installer SHALL be code-signed and timestamped (CAH-303).
-- NFR-6 (Data handling): The products SHALL NOT store sensitive patient data, patient identity or medical records. APEX does process patient data from measurement systems (CAH-261, CAH-302), so the exact data held, its retention and its appearance in logs: to be confirmed.
-- NFR-7 (Data handling): Personal data SHALL be deletable on request (FR-48; not yet built).
-- NFR-8 (Data handling): Credentials, keys and tokens SHALL NOT be recorded in project documentation.
+- NFR-6 (Data handling): APEX SHALL NOT store sensitive patient data, patient identity or medical records. APEX does process patient data from measurement systems (CAH-261, CAH-302), so the exact data held, its retention and its appearance in logs: to be confirmed.
+- NFR-7 (Data handling): Personal data held for APEX SHALL be deletable on request (FR-48; not yet built).
 - NFR-9 (Positioning): APEX SHALL be positioned as an operational tool, not medical software.
 
 ## Modules
@@ -244,7 +243,7 @@ No source contains numeric targets. Response time, availability, capacity and re
 
 ### UC-6: Check and adjust the fit
 **Description:** As an APEX user, when the required fields are filled, then APEX shows schematic and FLUO views, so that I can judge and adjust the fit before ordering.
-**Roles:** APEX user, HECHT calculation server, FLUO service
+**Roles:** APEX user, HECHT calculation server
 **Pre-conditions:** Required fields are filled and measurement data is loaded.
 **Main scenario:**
 1. The system shows the FLUO visualization.
@@ -270,29 +269,31 @@ No source contains numeric targets. Response time, availability, capacity and re
 **Post-conditions:** No blocking error remains.
 
 ### UC-8: Place an order
-**Description:** As an APEX user, when I confirm a valid lens configuration, then the order is sent to HECHT, so that the lens can be supplied.
-**Roles:** APEX user, HECHT order microservice
+**Description:** As an APEX user, when I place a valid lens configuration, then the order is stored unsent in the orders table, so that I can send it to HECHT.
+**Roles:** APEX user
 **Pre-conditions:** The configuration has no errors.
 **Main scenario:**
 1. The user places the order.
-2. The system converts it to XML.
-3. The system sends the XML to the HECHT order microservice.
-4. The order appears in the orders table.
+2. The system stores it unsent.
+3. The order appears in the orders table.
 **Alternative scenario:**
-1. Failure handling and resend are not documented (see CAH-309, CAH-311).
-**Post-conditions:** HECHT has received the order XML.
+1. None documented.
+**Post-conditions:** The order is stored unsent in the orders table.
 
 ### UC-9: Manage orders
-**Description:** As an APEX user, when I open Orders, then I see my orders, so that I can follow and clean up what I have created.
-**Roles:** APEX user
+**Description:** As an APEX user, when I open Orders, then I see my orders, so that I can send, follow and clean up what I have created.
+**Roles:** APEX user, HECHT order microservice
 **Pre-conditions:** The user is signed in.
 **Main scenario:**
 1. The user selects Orders on the Home page.
 2. The system shows the orders table with a Return column.
-3. The user sends orders; the system switches to the "ALL" tab.
+3. The user sends orders.
+4. The system sends the order XML to the HECHT order microservice.
+5. The system switches to the "ALL" tab.
 **Alternative scenario:**
 1. The user deletes an order with the Delete icon.
-**Post-conditions:** The table reflects the current orders.
+2. Failure handling and resend are not documented (see CAH-309, CAH-311).
+**Post-conditions:** The table reflects the current orders, and HECHT has received the XML of the sent orders.
 
 ### UC-10: Adjust settings
 **Description:** As an APEX user, when I open Settings or the language selector, then I can change preferences, so that APEX suits my way of working.
@@ -341,8 +342,8 @@ No source contains numeric targets. Response time, availability, capacity and re
 4. Select lens side, lens family, back side, material, colour and options.
 5. Review the proposal, schematic view and FLUO view; adjust the fit.
 6. Pass validation.
-7. Place the order; APEX sends the XML to the HECHT microservice.
-8. Review the order in the orders table.
+7. Place the order; it is stored unsent in the orders table.
+8. Send it from the orders table; APEX sends the XML to the HECHT microservice.
 
 ### APEX order with blocking errors (alternative flow)
 1. Complete the required fields.
@@ -353,11 +354,11 @@ No source contains numeric targets. Response time, availability, capacity and re
 ### APEX order with warnings only (alternative flow)
 1. Validation returns warnings but no errors.
 2. Review the warnings.
-3. Place the order.
+3. Continue at step 7 of the main flow.
 
 ### APEX iterative fitting (alternative flow)
 1. Change the lens family or move the lens.
-2. APEX recalculates through Proposal.dll and the HECHT services.
+2. APEX recalculates through Proposal.dll and the HECHT calculation server.
 3. APEX refreshes the visualizations.
 4. Repeat until the fit is acceptable.
 
@@ -369,7 +370,7 @@ No source contains numeric targets. Response time, availability, capacity and re
 
 ## Presumed Architecture Direction
 
-There are two applications: the APEX desktop application and the WebShop web application, which share the catalog, banner and accounts. How that sharing works technically is not documented. APEX is a standalone Windows desktop client with a local embedded store. It loads Proposal.dll in a separate x86 process (CAH-37), calls HECHT calculation and FLUO services, and sends order XML directly to a HECHT microservice. Planned changes are the Look4 order path through a WebShop proxy, a version and update strategy, and Pentacam support. The architect should document the as-is state from the code and then the changes; the 2024 Confluence cloud architecture is stale and should not be used. WebShop internals are not described by any source.
+There are two applications: the APEX desktop application and the WebShop web application, which share the catalog, banner and accounts. How that sharing works technically is not documented. APEX is a standalone Windows desktop client with a local embedded store. It loads Proposal.dll in a separate x86 process (CAH-37), calls the HECHT calculation server, renders the FLUO image in the app, and sends order XML directly to a HECHT microservice. Planned changes are the Look4 order path through a WebShop proxy, a version and update strategy, and Pentacam support. The architect should document the as-is state from Jira and the project context pack (no source code was available) and then the changes; the 2024 Confluence cloud architecture is stale and should not be used. WebShop internals are not described by any source.
 
 ## Required Integrations
 
@@ -380,7 +381,6 @@ There are two applications: the APEX desktop application and the WebShop web app
 | BCS reader (CLI/addon) | Read measurement files | .bcs content, including magnification | Current |
 | Proposal.dll (HECHT) | Lens proposals and functions | Lens and input values, proposal results, errors | Current |
 | HECHT calculation server | Recalculated lens surface | Lens and eye point clouds | Current |
-| FLUO service | FLUO image generation | Point cloud, FLUO image | Current |
 | HECHT order microservice | Order submission | Order XML | Current |
 | Techlens catalog | Lens catalog source | Articles, features, related catalog data | Current |
 | WebShop | Shared content and accounts | Catalog, banner, accounts; mechanism unconfirmed | Current |
@@ -433,7 +433,6 @@ The phases below are a **BA proposal** based on Jira status and ticket type. HEC
 **Undecided ideas (not committed)**
 - CAH-190: manage right and left lenses at the same time.
 - CAH-94: feedback/compliance report.
-- CAH-96: user roles and permissions (outside the specified scope; listed for completeness).
 - CAH-97: white-label version for a HECHT daughter company, APEX first, then WebShop.
 
 ### WebShop (CAH-205)
@@ -464,7 +463,8 @@ CAH-1, CAH-3, CAH-4, CAH-5, CAH-55, CAH-56, CAH-199, CAH-298 (effort and documen
 2. WebShop has no specification; its as-built behaviour needs discovery.
 3. The data covered by deletion (FR-48) and the patient data APEX holds are not defined.
 4. The Bon data path beyond eye-image width detection is unconfirmed.
-5. CAH-309 refers to an order in "draft status", while saved Drafts is treated as a planned feature. Whether an internal draft order status already exists needs confirmation.
+5. CAH-309 refers to an order in "draft status", while saved Drafts is treated as a planned feature. An unsent stored order does exist (confirmed in review); whether it is the "draft status" in CAH-309 is unconfirmed.
 6. Order submission failure handling and resend are not documented.
 7. PDF order reports and a mandatory terms page inside the application appear in Figma only and are not included.
 8. The roadmap phasing needs HECHT confirmation.
+9. Whether WebShop must support personal-data deletion is not established.

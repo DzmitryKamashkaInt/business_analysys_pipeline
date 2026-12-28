@@ -39,3 +39,17 @@ Source precedence: Jira (CAH) is primary and overrides Confluence, specs and Fig
 **Q:** What should the documents say about personal data? → **A:** Deletion required — a GDPR-style deletion requirement and data-handling rules are included.
 
 **Q:** Which UI languages are required? → **A:** EN + DE now — IT, PL and ES are future.
+
+**Q:** Review 1 — how does sending an order work today? → **A:** Place, then send — the order is stored unsent in the orders table and sent from there.
+
+**Q:** Review 2 — which products must support personal-data deletion? → **A:** APEX only — drop the "Both" tag; WebShop deletion becomes an open point.
+
+**Q:** Review 3 — keep WebShop cart, history, returns, care products and credit check as unconfirmed? → **A:** Keep as is — WebShop stays thin; discovery noted as needed.
+
+**Q:** Review 4 — keep the proposed offline failure behaviour? → **A:** Remove it — offline behaviour stays "to be confirmed".
+
+**Q:** Review 5 — keep the proposed update design (CAH-286)? → **A:** Keep as Proposed — to be checked against the existing update logic.
+
+**Q:** Review 6 — where is the FLUO image made? → **A:** Inside APEX — rendered in the app; remove the remote FLUO service from both documents.
+
+**Q:** Review 7 — keep CAH-96 (roles and permissions) under roadmap "Undecided ideas"? → **A:** Move it — mention CAH-96 only in the out-of-scope line about licensing and permissions.
